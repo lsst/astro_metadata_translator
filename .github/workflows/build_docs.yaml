@@ -11,6 +11,10 @@ on:
 jobs:
   build_sphinx_docs:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,11 +50,12 @@ jobs:
         working-directory: ./doc
         run: package-docs build -n -W
 
-      - name: Landing page upload
+      - name: Upload to Docverse
         if: ${{ github.event_name == 'push' }}
-        uses: lsst-sqre/ltd-upload@v1
+        uses: lsst-sqre/docverse-upload@v2
         with:
+          org: 'rubin'
           project: 'astro-metadata-translator'
           dir: 'doc/_build/html'
-          password: ${{ secrets.LTD_PASSWORD }}
-          username: ${{ secrets.LTD_USERNAME }}
+          github-token: ${{ github.token }}
+          comment-on-pr: 'true'
