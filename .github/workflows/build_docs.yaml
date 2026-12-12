@@ -50,8 +50,15 @@ jobs:
         working-directory: ./doc
         run: package-docs build -n -W
 
+      # Upload on pushes to main and on pull requests from branches in this
+      # repository. Pull requests from forks are skipped because they get no
+      # OIDC token to authenticate the upload with. Dependabot pull requests
+      # are skipped so that dependency bumps don't each publish an edition.
       - name: Upload to Docverse
-        if: ${{ github.event_name == 'push' }}
+        if: >-
+          github.event_name != 'pull_request'
+          || (github.event.pull_request.head.repo.full_name == github.repository
+              && github.event.pull_request.user.login != 'dependabot[bot]')
         uses: lsst-sqre/docverse-upload@v2
         with:
           org: 'rubin'
