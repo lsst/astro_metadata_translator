@@ -1,0 +1,2 @@
+* Added a ``defined`` mode to ``merge_headers`` that ignores undefined values when deciding whether a header is consistent.
+* Added ``astrometadata write-corrections`` command to generate a YAML header corrections file for an observation where some files have undefined values for headers that are defined in others.

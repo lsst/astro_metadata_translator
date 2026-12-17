@@ -26,6 +26,7 @@ from collections.abc import Mapping, MutableMapping, Sequence
 from importlib import resources
 from typing import IO, Any
 
+import astropy.io.fits
 import yaml
 
 from .translator import MetadataTranslator
@@ -41,6 +42,22 @@ HIERARCH = "HIERARCH ASTRO METADATA FIX"
 
 FIXUP_SENTINEL = HIERARCH + " MODIFIED"
 """Keyword to add to header when header has been fixed."""
+
+
+def is_undefined(value: Any) -> bool:
+    """Report whether a header value is undefined.
+
+    Parameters
+    ----------
+    value : `typing.Any`
+        The header value to check.
+
+    Returns
+    -------
+    is_undefined : `bool`
+        `True` if the value is `None` or the Astropy undefined value.
+    """
+    return value is None or isinstance(value, astropy.io.fits.card.Undefined)
 
 
 def merge_headers(
@@ -68,6 +85,13 @@ def merge_headers(
         - ``'drop'`` : Entire key is dropped. If a key only appears in a
           subset of the headers, and is identical in those, it will be
           retained.
+        - ``'defined'`` : As for ``drop`` but undefined values (`None` or
+          ``astropy.io.fits.card.Undefined``) are ignored when comparing. A key
+          is retained with its defined value if all the defined values are
+          identical, even if some headers have an undefined value for it.
+          A key that is undefined in every header is retained with the first
+          value encountered. Undefined values are also ignored when selecting
+          the values for ``first`` and ``last``.
         - ``'diff'`` : As for ``drop`` but the dropped values are stored in a
           `list` of `dict` in the returned merged header in key
           ``__DIFF__``.  The order used matches the supplied order or
@@ -173,6 +197,25 @@ def merge_headers(
         for key in drop:
             del merged[key]
 
+    elif mode == "defined":
+        drop = set()
+        for hdr in headers:
+            for key in hdr:
+                if key not in merged:
+                    merged[key] = hdr[key]
+                elif is_undefined(hdr[key]):
+                    # Undefined values never disagree with anything.
+                    continue
+                elif is_undefined(merged[key]):
+                    merged[key] = hdr[key]
+                elif merged[key] != hdr[key]:
+                    # Key should be dropped later (not in loop since removing
+                    # the key now might add it back for the next header).
+                    drop.add(key)
+
+        for key in drop:
+            del merged[key]
+
     elif mode == "diff":
         dropped_keys = set()
 
@@ -250,9 +293,10 @@ def merge_headers(
         ) -> None:
             if to_retain:
                 for k in to_retain:
-                    # Look for values until we find one
+                    # Look for values until we find one. In "defined" mode
+                    # undefined values are skipped.
                     for h in sources:
-                        if k in h:
+                        if k in h and not (mode == "defined" and is_undefined(h[k])):
                             to_receive[k] = h[k]
                             break
 

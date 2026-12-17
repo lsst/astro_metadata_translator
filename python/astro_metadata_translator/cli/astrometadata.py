@@ -22,6 +22,7 @@ from importlib.metadata import entry_points
 import click
 
 from ..bin.translate import translate_or_dump_headers
+from ..bin.writecorrections import write_corrections_files
 from ..bin.writeindex import write_index_files
 from ..bin.writesidecar import write_sidecar_files
 
@@ -282,6 +283,35 @@ def write_index(
     okay, failed = write_index_files(
         files, regex, hdrnum, ctx.obj["TRACEBACK"], content_mode=content, outpath=outpath
     )
+
+    if failed:
+        click.echo("Files with failed header extraction:", err=True)
+        for f in failed:
+            click.echo(f"\t{f}", err=True)
+
+    if not okay:
+        # Good status if anything was returned in okay
+        raise click.exceptions.Exit(1)
+
+
+@main.command(help="Write YAML header corrections for observations where some files have undefined headers.")
+@click.argument("files", nargs=-1)
+@hdrnum_option
+@regex_option
+@click.option(
+    "-o",
+    "--outdir",
+    type=str,
+    default=None,
+    help="If given, write a corrections file named <instrument>-<observation_id>.yaml to this directory"
+    " for each observation that needs corrections. Default is to write the corrections to standard output.",
+)
+@click.pass_context
+def write_corrections(
+    ctx: click.Context, files: Sequence[str], hdrnum: int, regex: str, outdir: str | None
+) -> None:
+    """Write header corrections files."""
+    okay, failed = write_corrections_files(files, regex, hdrnum, ctx.obj["TRACEBACK"], outdir=outdir)
 
     if failed:
         click.echo("Files with failed header extraction:", err=True)
