@@ -108,27 +108,27 @@ class TestCLI(unittest.TestCase):
     def test_write_sidecar(self) -> None:
         """Write a simple sidecar file."""
         # Sidecar files are written next to file.
-        with self.runner.isolated_filesystem():
+        with tempfile.TemporaryDirectory() as tmpdir:
             # Test that we set exit status to 1 if we find no files.
-            result = self.runner.invoke(astrometadata, ["write-sidecar", "-c", "metadata", os.path.curdir])
+            result = self.runner.invoke(astrometadata, ["write-sidecar", "-c", "metadata", tmpdir])
             self.assertEqual(result.exit_code, 1, click_result_msg(result))
             self.assertIn("Found no files", result.output, click_result_msg(result))
 
             # Test that we can write a sidecar file.
             infile = "fitsheader-decam.yaml"
-            os.symlink(os.path.join(TESTDIR, "data", infile), infile)
+            os.symlink(os.path.join(TESTDIR, "data", infile), os.path.join(tmpdir, infile))
             result = self.runner.invoke(
-                astrometadata, ["write-sidecar", "-c", "metadata", "--regex", r".*\.yaml", os.path.curdir]
+                astrometadata, ["write-sidecar", "-c", "metadata", "--regex", r".*\.yaml", tmpdir]
             )
             self.assertEqual(result.exit_code, 0, click_result_msg(result))
 
-            jfile = os.path.splitext(infile)[0] + ".json"
+            jfile = os.path.join(tmpdir, os.path.splitext(infile)[0] + ".json")
             content = read_sidecar(jfile)
             self.assertEqual(content["PROGRAM"], "supernova")
 
             # Test that we set bad status if a file can not be translated.
-            os.symlink(os.path.join(TESTDIR, "data", "small.fits"), "bad.fits")
-            result = self.runner.invoke(astrometadata, ["write-sidecar", os.path.curdir])
+            os.symlink(os.path.join(TESTDIR, "data", "small.fits"), os.path.join(tmpdir, "bad.fits"))
+            result = self.runner.invoke(astrometadata, ["write-sidecar", tmpdir])
             self.assertEqual(result.exit_code, 1, click_result_msg(result))
             self.assertIn("No files processed", result.output, click_result_msg(result))
 
