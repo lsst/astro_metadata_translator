@@ -15,6 +15,8 @@ import unittest
 from collections.abc import MutableMapping
 from typing import Any, Never
 
+import astropy.io.fits
+
 from astro_metadata_translator import (
     DecamTranslator,
     HscTranslator,
@@ -236,6 +238,39 @@ class HeadersTestCase(unittest.TestCase):
             "KEY6": self.h4["KEY6"],
         }
         self.assertEqual(merged, expected)
+
+    def test_merging_defined(self) -> None:
+        undef = astropy.io.fits.card.Undefined()
+        a = dict(A=1, B=None, C="x", D=None, E=1, F=None, H=7, DET="a")
+        b = dict(A=1, B=2, C="x", D=None, E=2, F=3, H=None, DET="b")
+        c = dict(A=1, B=undef, D=undef, E=None, F=4, G=5, DET="c")
+
+        merged = merge_headers([a, b, c], mode="defined")
+        self.assertEqual(set(merged), {"A", "B", "C", "D", "G", "H"})
+        self.assertEqual(merged["A"], 1)
+        self.assertEqual(merged["B"], 2)
+        self.assertEqual(merged["C"], "x")
+        self.assertIsNone(merged["D"])
+        self.assertEqual(merged["G"], 5)
+        self.assertEqual(merged["H"], 7)
+
+        # Order of headers does not change the result.
+        self.assertEqual(merge_headers([c, b, a], mode="defined")["B"], 2)
+        self.assertEqual(merge_headers([b, a, c], mode="defined")["H"], 7)
+
+        # Retained keys follow the same rules as drop mode.
+        merged = merge_headers([a, b, c], mode="defined", first=["E"], last=["F"])
+        self.assertEqual(merged["E"], 1)
+        self.assertEqual(merged["F"], 4)
+
+        # Retained keys ignore undefined values.
+        merged = merge_headers([a, b, c], mode="defined", first=["B", "D"], last=["B", "H"])
+        self.assertEqual(merged["B"], 2)
+        self.assertEqual(merged["H"], 7)
+        self.assertIsNone(merged["D"])
+
+        # Inputs are not modified.
+        self.assertIsNone(a["B"])
 
     def test_merging_diff(self) -> None:
         self.maxDiff = None
