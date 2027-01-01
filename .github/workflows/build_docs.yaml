@@ -16,13 +16,14 @@ jobs:
       id-token: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Need to clone everything for the git tags.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
@@ -59,7 +60,7 @@ jobs:
           github.event_name != 'pull_request'
           || (github.event.pull_request.head.repo.full_name == github.repository
               && github.event.pull_request.user.login != 'dependabot[bot]')
-        uses: lsst-sqre/docverse-upload@v2
+        uses: lsst-sqre/docverse-upload@08a971cb1cf9063cbb60c366cbf492b21f4092ee  # v2.0.2
         with:
           org: 'rubin'
           project: 'astro-metadata-translator'
